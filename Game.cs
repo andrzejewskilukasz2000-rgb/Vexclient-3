@@ -138,7 +138,8 @@ internal static class Game
                     ["libraries"] = document.RootElement.GetProperty("libraries").Clone(),
                     ["type"] = "release"
                 };
-                File.WriteAllText(target, JsonSerializer.Serialize(patched, new JsonSerializerOptions { WriteIndented = true }));
+                File.WriteAllText(target, JsonSerializer.Serialize(patched,
+                    new JsonSerializerOptions { WriteIndented = true }));
             }
             return id;
         }
@@ -421,13 +422,6 @@ internal static class Game
             : config.JavaPath;
         File.AppendAllText(LogFile,
             "Vex Client: " + executable + " " + string.Join(' ', arguments) + Environment.NewLine);
-                return Process.Start(new ProcessStartInfo(executable)
+        return Process.Start(new ProcessStartInfo(executable)
         {
-            Arguments = string.Join(' ', arguments.Select(Quote)),
-            WorkingDirectory = instance,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true
-        })!;
-    }
+            Arguments = stri
