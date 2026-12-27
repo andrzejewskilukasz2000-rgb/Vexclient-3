@@ -421,6 +421,13 @@ internal static class Game
             : config.JavaPath;
         File.AppendAllText(LogFile,
             "Vex Client: " + executable + " " + string.Join(' ', arguments) + Environment.NewLine);
-        return Process.Start(new ProcessStartInfo(executable)
+                return Process.Start(new ProcessStartInfo(executable)
         {
-            Arguments = string.Join(' ', argumen
+            Arguments = string.Join(' ', arguments.Select(Quote)),
+            WorkingDirectory = instance,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        })!;
+    }
