@@ -1,0 +1,51 @@
+name: Build VexClient.exe
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Embed Azure Client ID
+        shell: pwsh
+        env:
+          VEX_CLIENT_ID: ${{ vars.VEX_CLIENT_ID }}
+        run: |
+          $value = $env:VEX_CLIENT_ID
+          if (-not $value) { $value = "" }
+          $path = "BuildInfo.cs"
+          $text = Get-Content -Raw $path
+          $text = $text -replace 'ClientId = "[^"]*";', ('ClientId = "' + $value + '";')
+          Set-Content -Path $path -Value $text -NoNewline -Encoding utf8
+
+      - name: Build
+        run: |
+          dotnet publish vexclient.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o dist
+
+      - name: Test executable
+        shell: pwsh
+        run: |
+          $process = Start-Process -FilePath "dist\VexClient.exe" -ArgumentList "--self-test" -PassThru -Wait
+          if ($process.ExitCode -ne 0) {
+            if (Test-Path self-test-error.txt) { Get-Content self-test-error.txt }
+            throw "Self-test failed with code $($process.ExitCode)"
+          }
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: VexClient
+          path: dist/VexClient.exe
+          if-no-files-found: error
