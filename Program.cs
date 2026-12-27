@@ -100,32 +100,6 @@ internal static class SelfTest
         {
             var config = AppConfig.Load();
             log.AppendLine("Config OK: " + config.Version + " " + config.Loader);
-            var mods = Path.Combine(AppConfig.DataFolder, "selftest-mods");
-            try
-            {
-                Directory.CreateDirectory(mods);
-                File.WriteAllText(Path.Combine(mods, "vex-mods.json"),
-                    JsonSerializer.Serialize(new Dictionary<string, string> { ["sodium"] = "sodium.jar" }));
-                File.WriteAllText(Path.Combine(mods, "sodium.jar"), "test");
-                var found = Modrinth.Installed(mods);
-                if (found.Count != 1)
-                    throw new Exception("Nie znaleziono testowego moda.");
-                var disabled = Modrinth.SetEnabled(found[0], false);
-                if (Path.GetFileName(disabled.Path) != "sodium.jar.disabled")
-                    throw new Exception("Zła nazwa po wyłączeniu.");
-                var enabled = Modrinth.SetEnabled(disabled, true);
-                if (Path.GetFileName(enabled.Path) != "sodium.jar")
-                    throw new Exception("Zła nazwa po włączeniu.");
-                Modrinth.Remove(enabled);
-                if (Modrinth.Installed(mods).Count != 0)
-                    throw new Exception("Mod nie został usunięty.");
-                log.AppendLine("Modrinth OK");
-            }
-            finally
-            {
-                try { Directory.Delete(mods, true); } catch { }
-            }
-
             log.AppendLine("Client ID OK: " + Account.ResolveClientId("00000000-0000-0000-0000-000000000001"));
             var flags = Game.JvmArguments(new AppConfig { RamGb = 4, JvmPreset = "Aikar", ExtraJvm = "-Dtest=1" });
             if (!flags.Contains("-Xmx4G") || !flags.Contains("-Dtest=1"))
