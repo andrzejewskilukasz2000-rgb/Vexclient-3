@@ -424,4 +424,52 @@ internal static class Game
             "Vex Client: " + executable + " " + string.Join(' ', arguments) + Environment.NewLine);
         return Process.Start(new ProcessStartInfo(executable)
         {
-            Arguments = stri
+                        Arguments = string.Join(' ', arguments.Select(Quote)),
+            WorkingDirectory = instance,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        })!;
+    }
+
+    private static bool IsAllowed(JsonElement rule)
+    {
+        var hasRules = rule.TryGetProperty("rules", out var rules) && rules.GetArrayLength() > 0;
+        var allowed = !hasRules;
+        if (hasRules)
+        {
+            foreach (var item in rules.EnumerateArray())
+            {
+                if (item.TryGetProperty("os", out var os))
+                {
+                    var name = os.TryGetProperty("name", out var value) ? value.GetString() : null;
+                    if (name is not null && name != "windows")
+                        continue;
+                    if (os.TryGetProperty("arch", out var arch) && arch.GetString() != "x86")
+                        continue;
+                }
+                allowed = item.GetProperty("action").GetString() == "allow";
+            }
+        }
+        return allowed;
+    }
+
+    private static string GetValue(JsonElement rule) =>
+        rule.TryGetProperty("value", out var value)
+            ? (value.ValueKind == JsonValueKind.Array
+                ? string.Join(' ', value.EnumerateArray().Select(item => item.GetString()))
+                : value.GetString() ?? "")
+            : "";
+
+    private static string Replace(string text, Dictionary<string, string> map)
+    {
+        foreach (var pair in map)
+            text = text.Replace(pair.Key, pair.Value);
+        return text;
+    }
+
+    private static string Quote(string argument) =>
+        argument.Length > 0 && !argument.Contains(' ') ? argument : "\"" + argument + "\"";
+}
+
