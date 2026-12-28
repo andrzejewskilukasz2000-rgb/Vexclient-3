@@ -1,3 +1,5 @@
+using static VexClient.Theme;
+
 namespace VexClient;
 
 /// <summary>Zakładka „Graj": konto Microsoft, wybór wersji i przycisk startu.</summary>
@@ -21,7 +23,7 @@ internal sealed partial class MainForm
         {
             Dock = DockStyle.Bottom,
             Height = 96,
-            BackColor = Theme.Background
+            BackColor = Background
         };
         _progressBar = new ProgressBar
         {
@@ -29,11 +31,11 @@ internal sealed partial class MainForm
             Height = 6,
             Style = ProgressBarStyle.Continuous
         };
-        _statusLabel = Theme.Label("Gotowy", Theme.Small, Theme.Muted);
+        _statusLabel = Label("Gotowy", Small, Muted);
         _statusLabel.Dock = DockStyle.Fill;
         _statusLabel.Padding = new Padding(0, 6, 0, 0);
-        _playButton = Theme.Button("GRAJ", () => _ = PlayAsync(), true);
-        _playButton.Font = Theme.Play;
+        _playButton = Button("GRAJ", () => _ = PlayAsync(), true);
+        _playButton.Font = Play;
         _playButton.Height = 56;
         _playButton.Dock = DockStyle.Top;
         bottom.Controls.Add(_playButton);
@@ -41,19 +43,19 @@ internal sealed partial class MainForm
         bottom.Controls.Add(_progressBar);
         page.Controls.Add(bottom);
 
-        var content = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Background };
+        var content = new Panel { Dock = DockStyle.Fill, BackColor = Background };
         page.Controls.Add(content);
         content.BringToFront();
 
-        var account = Theme.CardPanel(80);
+        var account = CardPanel(80);
         account.Location = new Point(0, 0);
         account.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-        _accountLabel = Theme.Label(
+        _accountLabel = Label(
             _services.Account.SignedIn ? _services.Account.Name : "Nie zalogowano",
-            new Font("Segoe UI", 12F, FontStyle.Bold), Theme.Text);
+            new Font("Segoe UI", 12F, FontStyle.Bold), Text);
         _accountLabel.Location = new Point(20, 26);
         account.Controls.Add(_accountLabel);
-        _accountButton = Theme.Button("", ToggleAccount, false);
+        _accountButton = Button("", ToggleAccount, false);
         _accountButton.Size = new Size(200, 36);
         _accountButton.Anchor = AnchorStyles.Top | AnchorStyles.Right;
         _accountButton.Location = new Point(account.Width - 220, 22);
@@ -62,25 +64,25 @@ internal sealed partial class MainForm
         content.Controls.Add(account);
         RefreshAccount();
 
-        var versions = Theme.CardPanel(96);
+        var versions = CardPanel(96);
         versions.Location = new Point(0, account.Bottom + 12);
         versions.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-        var caption = Theme.Label("Wersja Minecrafta", Theme.Small, Theme.Muted);
+        var caption = Label("Wersja Minecrafta", Small, Muted);
         caption.Location = new Point(20, 16);
         versions.Controls.Add(caption);
 
-        _versionButton = Theme.Button(_config.Version, () => _ = PickVersionAsync(), false);
+        _versionButton = Button(_config.Version, () => _ = PickVersionAsync(), false);
         _versionButton.Size = new Size(220, 30);
         _versionButton.Location = new Point(20, 42);
         versions.Controls.Add(_versionButton);
 
-        _loaderButton = Theme.Button("Fabric", ToggleLoader, false);
+        _loaderButton = Button("Fabric", ToggleLoader, false);
         _loaderButton.Size = new Size(110, 30);
         _loaderButton.Location = new Point(252, 42);
         UpdateLoaderButton();
         versions.Controls.Add(_loaderButton);
 
-        var openFolder = Theme.Button("Folder gry", () => OpenFolder(_config.InstanceDir()), false);
+        var openFolder = Button("Folder gry", () => OpenFolder(_config.InstanceDir()), false);
         openFolder.Size = new Size(120, 30);
         openFolder.Location = new Point(374, 42);
         versions.Controls.Add(openFolder);
@@ -107,15 +109,15 @@ internal sealed partial class MainForm
             Text = "Wybierz wersję",
             ClientSize = new Size(360, 420),
             StartPosition = FormStartPosition.CenterParent,
-            BackColor = Theme.Background,
-            ForeColor = Theme.Text,
+            BackColor = Background,
+            ForeColor = Text,
             FormBorderStyle = FormBorderStyle.SizableToolWindow
         };
         var list = new ListBox
         {
             Dock = DockStyle.Fill,
-            BackColor = Theme.Card,
-            ForeColor = Theme.Text,
+            BackColor = Card,
+            ForeColor = Text,
             BorderStyle = BorderStyle.None,
             Font = new Font("Segoe UI", 10.5F),
             IntegralHeight = false
@@ -125,7 +127,7 @@ internal sealed partial class MainForm
         list.SelectedItem = _config.Version;
         list.DoubleClick += (_, _) => dialog.DialogResult = DialogResult.OK;
         dialog.Controls.Add(list);
-        var confirm = Theme.Button("Wybierz", () => dialog.DialogResult = DialogResult.OK, true);
+        var confirm = Button("Wybierz", () => dialog.DialogResult = DialogResult.OK, true);
         confirm.Dock = DockStyle.Bottom;
         confirm.Height = 40;
         dialog.Controls.Add(confirm);
