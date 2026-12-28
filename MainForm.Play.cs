@@ -10,14 +10,44 @@ internal sealed partial class MainForm
     private Button _playButton = null!;
     private Label _statusLabel = null!;
     private ProgressBar _progressBar = null!;
+    private Panel _bottomBar = null!;
 
     private Panel BuildPlayPage()
     {
         var page = Page();
         page.Controls.Add(PageTitle("Graj"));
 
+        _bottomBar = new Panel
+        {
+            Dock = DockStyle.Bottom,
+            Height = 96,
+            BackColor = Theme.Background
+        };
+        _progressBar = new ProgressBar
+        {
+            Dock = DockStyle.Bottom,
+            Height = 6,
+            Style = ProgressBarStyle.Continuous
+        };
+        _statusLabel = Theme.Label("Gotowy", Theme.Small, Theme.Muted);
+        _statusLabel.Dock = DockStyle.Fill;
+        _statusLabel.Padding = new Padding(0, 6, 0, 0);
+        _playButton = Theme.Button("GRAJ", () => _ = PlayAsync(), true);
+        _playButton.Font = Theme.Play;
+        _playButton.Height = 56;
+        _playButton.Dock = DockStyle.Top;
+        _bottomBar.Controls.Add(_playButton);
+        _bottomBar.Controls.Add(_statusLabel);
+        _bottomBar.Controls.Add(_progressBar);
+        page.Controls.Add(_bottomBar);
+
+        var content = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Background };
+        page.Controls.Add(content);
+        content.BringToFront();
+
         var account = Theme.CardPanel(80);
-        account.Location = new Point(0, 60);
+        account.Location = new Point(0, 0);
+        account.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
         _accountLabel = Theme.Label(
             _services.Account.SignedIn ? _services.Account.Name : "Nie zalogowano",
             new Font("Segoe UI", 12F, FontStyle.Bold));
@@ -29,11 +59,12 @@ internal sealed partial class MainForm
         _accountButton.Location = new Point(account.Width - 220, 22);
         account.Resize += (_, _) => _accountButton.Left = account.Width - _accountButton.Width - 20;
         account.Controls.Add(_accountButton);
-        page.Controls.Add(account);
+        content.Controls.Add(account);
         RefreshAccount();
 
         var versions = Theme.CardPanel(96);
-        versions.Location = new Point(0, 152);
+        versions.Location = new Point(0, 92);
+        versions.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
         var caption = Theme.Label("Wersja Minecrafta", Theme.Small, Theme.Muted);
         caption.Location = new Point(20, 16);
         versions.Controls.Add(caption);
@@ -70,26 +101,16 @@ internal sealed partial class MainForm
         openFolder.Size = new Size(120, 30);
         openFolder.Location = new Point(374, 42);
         versions.Controls.Add(openFolder);
-        page.Controls.Add(versions);
+        content.Controls.Add(versions);
 
-        _playButton = Theme.Button("GRAJ", () => _ = PlayAsync(), true);
-        _playButton.Font = Theme.Play;
-        _playButton.Height = 56;
-        _playButton.Dock = DockStyle.Bottom;
-        page.Controls.Add(_playButton);
-
-        _statusLabel = Theme.Label("Gotowy", Theme.Small, Theme.Muted, 620);
-        _statusLabel.Dock = DockStyle.Bottom;
-        _statusLabel.Height = 22;
-        page.Controls.Add(_statusLabel);
-
-        _progressBar = new ProgressBar
+        var setWidths = new Action(() =>
         {
-            Dock = DockStyle.Bottom,
-            Height = 6,
-            Style = ProgressBarStyle.Continuous
-        };
-        page.Controls.Add(_progressBar);
+            var width = Math.Max(420, content.ClientSize.Width - 10);
+            account.Width = width;
+            versions.Width = width;
+        });
+        content.Resize += (_, _) => setWidths();
+        setWidths();
         return page;
     }
 
