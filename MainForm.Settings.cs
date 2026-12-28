@@ -8,6 +8,7 @@ internal sealed partial class MainForm
     private readonly Dictionary<string, TextBox> _fields = new();
     private CheckBox _minimize = null!;
     private string _clientIdActual = "";
+    private int _settingsTop = 6;
     private const string ClientIdPlaceholder = "wbudowany";
 
     private Panel BuildSettingsPage()
@@ -17,66 +18,84 @@ internal sealed partial class MainForm
 
         var scroll = new Panel
         {
-            Location = new Point(0, 60),
+            Location = new Point(0, 58),
             Width = page.Width,
-            Height = 440,
+            Height = Math.Max(320, page.ClientSize.Height - 88),
             AutoScroll = true,
             Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
-            BackColor = Theme.Background
+            BackColor = Theme.Background,
+            Padding = new Padding(22, 6, 22, 6)
         };
         page.Controls.Add(scroll);
-        page.Resize += (_, _) => scroll.Width = page.Width;
+        page.Resize += (_, _) =>
+        {
+            scroll.Width = Math.Max(420, page.ClientSize.Width - 10);
+            scroll.Height = Math.Max(320, page.ClientSize.Height - 88);
+        };
 
-        var top = 6;
-        top = AddField(scroll, top, "game_dir", "Folder danych gry", _config.GameDir, "folder");
-        top = AddField(scroll, top, "java_path", "Własna Java (puste = pobierana automatycznie)",
-            _config.JavaPath, "file");
-        top = AddField(scroll, top, "extra_jvm", "Dodatkowe argumenty JVM", _config.ExtraJvm, null);
-        top = AddResolution(scroll, top);
+        _settingsTop = 6;
+        _settingsTop = AddField(scroll, _settingsTop, "game_dir", "Folder danych gry",
+            _config.GameDir, "folder");
+        _settingsTop = AddField(scroll, _settingsTop, "java_path",
+            "Własna Java (puste = pobierana automatycznie)", _config.JavaPath, "file");
+        _settingsTop = AddField(scroll, _settingsTop, "extra_jvm", "Dodatkowe argumenty JVM",
+            _config.ExtraJvm, null);
+        _settingsTop = AddResolution(scroll, _settingsTop);
         _clientIdActual = _config.ClientId;
-        top = AddField(scroll, top, "client_id", "Client ID aplikacji Azure", _clientIdActual, "clientid");
+        _settingsTop = AddField(scroll, _settingsTop, "client_id", "Client ID aplikacji Azure",
+            _clientIdActual, "clientid");
 
         _minimize = new CheckBox
         {
             Text = "Minimalizuj launcher podczas gry",
             Checked = _config.MinimizeOnPlay,
-            Location = new Point(20, top),
-            Size = new Size(300, 24),
+            Location = new Point(24, _settingsTop + 6),
+            Size = new Size(320, 24),
             ForeColor = Theme.Text,
             FlatStyle = FlatStyle.Flat,
             BackColor = Theme.Background
         };
         scroll.Controls.Add(_minimize);
-        top += 40;
+        _settingsTop += 46;
 
         var save = Theme.Button("Zapisz ustawienia", SaveSettings, true);
         save.Size = new Size(180, 38);
-        save.Location = new Point(20, top);
+        save.Location = new Point(24, _settingsTop);
         scroll.Controls.Add(save);
-        var folder = Theme.Button("Otwórz folder konfiguracji", () => OpenFolder(AppConfig.DataFolder), false);
+
+        var folder = Theme.Button("Otwórz folder konfiguracji",
+            () => OpenFolder(AppConfig.DataFolder), false);
         folder.Size = new Size(210, 38);
-        folder.Location = new Point(212, top);
+        folder.Location = new Point(216, _settingsTop);
         scroll.Controls.Add(folder);
         return page;
     }
 
-    private int AddField(Panel parent, int top, string key, string caption, string value, string? picker)
+    private int AddField(Panel parent, int top, string key, string caption, string value,
+        string? picker)
     {
-        var label = Theme.Label(caption, Theme.Small, Theme.Muted, 660);
-        label.Location = new Point(20, top);
+        var label = Theme.Label(caption, Theme.Small, Theme.Muted);
+        label.Location = new Point(24, top);
         parent.Controls.Add(label);
         var box = new TextBox
         {
             Text = value,
-            Location = new Point(20, top + 20),
-            Width = picker is null ? 660 : 540,
+            Location = new Point(24, top + 22),
+            Width = 560,
             Height = 28,
             BackColor = Theme.Card,
             ForeColor = Theme.Text,
-            BorderStyle = BorderStyle.FixedSingle
+            BorderStyle = BorderStyle.FixedSingle,
+            Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
         };
         parent.Controls.Add(box);
         _fields[key] = box;
+        parent.Resize += (_, _) =>
+        {
+            box.Width = Math.Max(240, parent.ClientSize.Width - (picker is null ? 90 : 200));
+        };
+        box.Width = Math.Max(240, parent.ClientSize.Width - (picker is null ? 90 : 200));
+
         if (picker is "folder" or "file")
         {
             var choose = Theme.Button("Wybierz", () =>
@@ -98,15 +117,27 @@ internal sealed partial class MainForm
                 }
             }, false);
             choose.Size = new Size(100, 28);
-            choose.Location = new Point(570, top + 20);
+            choose.Location = new Point(24, top + 22);
+            choose.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            box.Anchor = AnchorStyles.Top | AnchorStyles.Left;
             parent.Controls.Add(choose);
+            parent.Resize += (_, _) => choose.Left = Math.Max(180, parent.ClientSize.Width - 130);
+            choose.Left = Math.Max(180, parent.ClientSize.Width - 130);
+            box.Width = Math.Max(160, choose.Left - 34);
+            parent.Resize += (_, _) => box.Width = Math.Max(160, choose.Left - 34);
         }
         else if (picker == "clientid")
         {
             var paste = Theme.Button("Wklej", PasteClientId, false);
             paste.Size = new Size(100, 28);
-            paste.Location = new Point(570, top + 20);
+            paste.Location = new Point(24, top + 22);
+            paste.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            box.Anchor = AnchorStyles.Top | AnchorStyles.Left;
             parent.Controls.Add(paste);
+            parent.Resize += (_, _) => paste.Left = Math.Max(180, parent.ClientSize.Width - 130);
+            paste.Left = Math.Max(180, parent.ClientSize.Width - 130);
+            box.Width = Math.Max(160, paste.Left - 34);
+            parent.Resize += (_, _) => box.Width = Math.Max(160, paste.Left - 34);
             SetClientIdPlaceholder();
             box.GotFocus += (_, _) =>
             {
@@ -117,19 +148,19 @@ internal sealed partial class MainForm
             };
             box.LostFocus += (_, _) => SetClientIdPlaceholder();
         }
-        return top + 58;
+        return top + 64;
     }
 
     private int AddResolution(Panel parent, int top)
     {
         var label = Theme.Label("Rozdzielczość okna gry (szerokość / wysokość)",
-            Theme.Small, Theme.Muted, 660);
-        label.Location = new Point(20, top);
+            Theme.Small, Theme.Muted);
+        label.Location = new Point(24, top);
         parent.Controls.Add(label);
         var width = new TextBox
         {
             Text = _config.Width.ToString(),
-            Location = new Point(20, top + 20),
+            Location = new Point(24, top + 22),
             Width = 100,
             BackColor = Theme.Card,
             ForeColor = Theme.Text,
@@ -138,7 +169,7 @@ internal sealed partial class MainForm
         var height = new TextBox
         {
             Text = _config.Height.ToString(),
-            Location = new Point(132, top + 20),
+            Location = new Point(134, top + 22),
             Width = 100,
             BackColor = Theme.Card,
             ForeColor = Theme.Text,
@@ -148,7 +179,7 @@ internal sealed partial class MainForm
         parent.Controls.Add(height);
         _fields["width"] = width;
         _fields["height"] = height;
-        return top + 58;
+        return top + 64;
     }
 
     private void SetClientIdPlaceholder()
