@@ -5,11 +5,12 @@ internal sealed partial class MainForm
 {
     private Label _accountLabel = null!;
     private Button _accountButton = null!;
-    private ComboBox _versionBox = null!;
+    private Button _versionButton = null!;
     private Button _loaderButton = null!;
     private Button _playButton = null!;
     private Label _statusLabel = null!;
     private ProgressBar _progressBar = null!;
+    private readonly List<string> _availableVersions = new();
 
     private Panel BuildPlayPage()
     {
@@ -49,7 +50,7 @@ internal sealed partial class MainForm
         account.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
         _accountLabel = Theme.Label(
             _services.Account.SignedIn ? _services.Account.Name : "Nie zalogowano",
-            new Font("Segoe UI", 12F, FontStyle.Bold));
+            new Font("Segoe UI", 12F, FontStyle.Bold), Theme.Text);
         _accountLabel.Location = new Point(20, 26);
         account.Controls.Add(_accountLabel);
         _accountButton = Theme.Button("", ToggleAccount, false);
@@ -67,37 +68,18 @@ internal sealed partial class MainForm
         var caption = Theme.Label("Wersja Minecrafta", Theme.Small, Theme.Muted);
         caption.Location = new Point(20, 16);
         versions.Controls.Add(caption);
-        _versionBox = new ComboBox
-        {
-            DropDownStyle = ComboBoxStyle.DropDownList,
-            FlatStyle = FlatStyle.System,
-            BackColor = Color.White,
-            ForeColor = Color.Black,
-            Location = new Point(20, 42),
-            Width = 220,
-            Height = 26,
-            IntegralHeight = false,
-            MaxDropDownItems = 20
-        };
-        _versionBox.Items.Add(_config.Version);
-        _versionBox.SelectedIndex = 0;
-        _versionBox.SelectedIndexChanged += async (_, _) =>
-        {
-            if (_versionBox.SelectedItem is not string chosen || chosen == _config.Version)
-                return;
-            _config.Version = chosen;
-            _config.Save();
-            _selectedMods.Clear();
-            UpdateSelection();
-            await RefreshModsAsync();
-            await SearchAsync(false);
-        };
-        versions.Controls.Add(_versionBox);
+
+        _versionButton = Theme.Button(_config.Version, () => _ = PickVersionAsync(), false);
+        _versionButton.Size = new Size(220, 30);
+        _versionButton.Location = new Point(20, 42);
+        versions.Controls.Add(_versionButton);
+
         _loaderButton = Theme.Button("Fabric", ToggleLoader, false);
         _loaderButton.Size = new Size(110, 30);
         _loaderButton.Location = new Point(252, 42);
         UpdateLoaderButton();
         versions.Controls.Add(_loaderButton);
+
         var openFolder = Theme.Button("Folder gry", () => OpenFolder(_config.InstanceDir()), false);
         openFolder.Size = new Size(120, 30);
         openFolder.Location = new Point(374, 42);
@@ -113,6 +95,52 @@ internal sealed partial class MainForm
         content.Resize += (_, _) => resize();
         resize();
         return page;
+    }
+
+    /// <summary>Pokazuje listę wersji w osobnym oknie i ustawia wybraną.</summary>
+    private async Task PickVersionAsync()
+    {
+        if (_busy || _availableVersions.Count == 0)
+            return;
+        using var dialog = new Form
+        {
+            Text = "Wybierz wersję",
+            ClientSize = new Size(360, 420),
+            StartPosition = FormStartPosition.CenterParent,
+            BackColor = Theme.Background,
+            ForeColor = Theme.Text,
+            FormBorderStyle = FormBorderStyle.SizableToolWindow
+        };
+        var list = new ListBox
+        {
+            Dock = DockStyle.Fill,
+            BackColor = Theme.Card,
+            ForeColor = Theme.Text,
+            BorderStyle = BorderStyle.None,
+            Font = new Font("Segoe UI", 10.5F),
+            IntegralHeight = false
+        };
+        foreach (var version in _availableVersions)
+            list.Items.Add(version);
+        list.SelectedItem = _config.Version;
+        list.DoubleClick += (_, _) => dialog.DialogResult = DialogResult.OK;
+        dialog.Controls.Add(list);
+        var confirm = Theme.Button("Wybierz", () => dialog.DialogResult = DialogResult.OK, true);
+        confirm.Dock = DockStyle.Bottom;
+        confirm.Height = 40;
+        dialog.Controls.Add(confirm);
+
+        if (dialog.ShowDialog(this) != DialogResult.OK || list.SelectedItem is not string chosen)
+            return;
+        if (chosen == _config.Version)
+            return;
+        _config.Version = chosen;
+        _config.Save();
+        _versionButton.Text = chosen;
+        _selectedMods.Clear();
+        UpdateSelection();
+        await RefreshModsAsync();
+        await SearchAsync(false);
     }
 
     private void UpdateLoaderButton()
@@ -137,15 +165,14 @@ internal sealed partial class MainForm
             var versions = await Game.ListVersionsAsync(_config.Loader);
             BeginInvoke(() =>
             {
-                _versionBox.Items.Clear();
-                foreach (var version in versions)
-                    _versionBox.Items.Add(version);
+                _availableVersions.Clear();
+                _availableVersions.AddRange(versions);
                 if (!versions.Contains(_config.Version) && versions.Count > 0)
                 {
                     _config.Version = versions[0];
                     _config.Save();
                 }
-                _versionBox.SelectedItem = _config.Version;
+                _versionButton.Text = _config.Version;
             });
         }
         catch (Exception error)
