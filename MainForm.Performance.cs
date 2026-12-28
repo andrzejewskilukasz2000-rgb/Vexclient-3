@@ -10,6 +10,7 @@ internal sealed partial class MainForm
     private Button _packButton = null!;
     private readonly long _totalRam = AppConfig.TotalRamGb();
     private int _maxRam = 8;
+    private readonly List<Control> _performanceCards = new();
 
     private Panel BuildPerformancePage()
     {
@@ -21,9 +22,11 @@ internal sealed partial class MainForm
             _config.RamGb = Math.Min(4, _maxRam);
             _config.Save();
         }
+        _performanceCards.Clear();
 
-        var profile = Theme.CardPanel(112);
-        profile.Location = new Point(0, 60);
+        var profile = Theme.CardPanel(110);
+        profile.Location = new Point(0, 0);
+        profile.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
         var profileTitle = Theme.Label("Profil wydajności", Theme.Heading, Theme.Text);
         profileTitle.Location = new Point(20, 16);
         profile.Controls.Add(profileTitle);
@@ -36,10 +39,11 @@ internal sealed partial class MainForm
         _profileButton.Size = new Size(200, 34);
         _profileButton.Location = new Point(20, 64);
         profile.Controls.Add(_profileButton);
-        page.Controls.Add(profile);
+        _performanceCards.Add(profile);
 
-        var ram = Theme.CardPanel(124);
-        ram.Location = new Point(0, 184);
+        var ram = Theme.CardPanel(120);
+        ram.Location = new Point(0, 122);
+        ram.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
         _ramLabel = Theme.Label($"Przydział RAM: {_config.RamGb} GB", Theme.Heading, Theme.Text);
         _ramLabel.Location = new Point(20, 16);
         ram.Controls.Add(_ramLabel);
@@ -51,7 +55,7 @@ internal sealed partial class MainForm
             TickFrequency = Math.Max(1, _maxRam / 8),
             LargeChange = 1,
             SmallChange = 1,
-            Location = new Point(16, 46),
+            Location = new Point(16, 44),
             Width = 600,
             Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
             BackColor = Theme.Panel
@@ -62,15 +66,16 @@ internal sealed partial class MainForm
             _config.RamGb = _ramSlider.Value;
             _config.Save();
         };
-        ram.Resize += (_, _) => _ramSlider.Width = ram.Width - 40;
+        ram.Resize += (_, _) => _ramSlider.Width = Math.Max(200, ram.Width - 40);
         ram.Controls.Add(_ramSlider);
         var total = Theme.Label($"Pamięć komputera: {_totalRam} GB", Theme.Small, Theme.Muted);
-        total.Location = new Point(20, 94);
+        total.Location = new Point(20, 92);
         ram.Controls.Add(total);
-        page.Controls.Add(ram);
+        _performanceCards.Add(ram);
 
         var jvm = Theme.CardPanel(96);
-        jvm.Location = new Point(0, 320);
+        jvm.Location = new Point(0, 254);
+        jvm.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
         var jvmTitle = Theme.Label("Flagi JVM", Theme.Heading, Theme.Text);
         jvmTitle.Location = new Point(20, 16);
         jvm.Controls.Add(jvmTitle);
@@ -83,10 +88,11 @@ internal sealed partial class MainForm
             Theme.Small, Theme.Muted, 460);
         jvmHint.Location = new Point(220, 54);
         jvm.Controls.Add(jvmHint);
-        page.Controls.Add(jvm);
+        _performanceCards.Add(jvm);
 
-        var pack = Theme.CardPanel(112);
-        pack.Location = new Point(0, 428);
+        var pack = Theme.CardPanel(110);
+        pack.Location = new Point(0, 362);
+        pack.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
         var packTitle = Theme.Label("Pakiet modów FPS", Theme.Heading, Theme.Text);
         packTitle.Location = new Point(20, 14);
         pack.Controls.Add(packTitle);
@@ -97,8 +103,19 @@ internal sealed partial class MainForm
         _packButton.Size = new Size(180, 34);
         _packButton.Location = new Point(20, 62);
         pack.Controls.Add(_packButton);
-        page.Controls.Add(pack);
+        _performanceCards.Add(pack);
+
+        foreach (var control in _performanceCards)
+            page.Controls.Add(control);
+        page.Resize += (_, _) => SizePerformanceCards();
         return page;
+    }
+
+    private void SizePerformanceCards()
+    {
+        var width = Math.Max(420, _profileButton.Parent!.Parent!.ClientSize.Width - 60);
+        foreach (var control in _performanceCards)
+            control.Width = width;
     }
 
     private static string PresetCaption(string name) => "Profil: " + name;
