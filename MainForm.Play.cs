@@ -10,14 +10,13 @@ internal sealed partial class MainForm
     private Button _playButton = null!;
     private Label _statusLabel = null!;
     private ProgressBar _progressBar = null!;
-    private Panel _bottomBar = null!;
 
     private Panel BuildPlayPage()
     {
         var page = Page();
         page.Controls.Add(PageTitle("Graj"));
 
-        _bottomBar = new Panel
+        var bottom = new Panel
         {
             Dock = DockStyle.Bottom,
             Height = 96,
@@ -36,10 +35,10 @@ internal sealed partial class MainForm
         _playButton.Font = Theme.Play;
         _playButton.Height = 56;
         _playButton.Dock = DockStyle.Top;
-        _bottomBar.Controls.Add(_playButton);
-        _bottomBar.Controls.Add(_statusLabel);
-        _bottomBar.Controls.Add(_progressBar);
-        page.Controls.Add(_bottomBar);
+        bottom.Controls.Add(_playButton);
+        bottom.Controls.Add(_statusLabel);
+        bottom.Controls.Add(_progressBar);
+        page.Controls.Add(bottom);
 
         var content = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Background };
         page.Controls.Add(content);
@@ -63,7 +62,7 @@ internal sealed partial class MainForm
         RefreshAccount();
 
         var versions = Theme.CardPanel(96);
-        versions.Location = new Point(0, 92);
+        versions.Location = new Point(0, account.Bottom + 12);
         versions.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
         var caption = Theme.Label("Wersja Minecrafta", Theme.Small, Theme.Muted);
         caption.Location = new Point(20, 16);
@@ -71,12 +70,14 @@ internal sealed partial class MainForm
         _versionBox = new ComboBox
         {
             DropDownStyle = ComboBoxStyle.DropDownList,
-            FlatStyle = FlatStyle.Flat,
-            BackColor = Theme.Card,
-            ForeColor = Theme.Text,
+            FlatStyle = FlatStyle.System,
+            BackColor = Color.White,
+            ForeColor = Color.Black,
             Location = new Point(20, 42),
             Width = 220,
-            Height = 30
+            Height = 26,
+            IntegralHeight = false,
+            MaxDropDownItems = 20
         };
         _versionBox.Items.Add(_config.Version);
         _versionBox.SelectedIndex = 0;
@@ -103,14 +104,14 @@ internal sealed partial class MainForm
         versions.Controls.Add(openFolder);
         content.Controls.Add(versions);
 
-        var setWidths = new Action(() =>
+        var resize = new Action(() =>
         {
-            var width = Math.Max(420, content.ClientSize.Width - 10);
+            var width = Math.Max(420, content.ClientSize.Width - 54);
             account.Width = width;
             versions.Width = width;
         });
-        content.Resize += (_, _) => setWidths();
-        setWidths();
+        content.Resize += (_, _) => resize();
+        resize();
         return page;
     }
 
