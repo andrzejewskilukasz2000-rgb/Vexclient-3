@@ -17,7 +17,7 @@ internal sealed partial class MainForm : Form
         _services = services;
         Theme.StyleForm(this);
         Text = "Vex Client 1.0.0";
-        ClientSize = new Size(980, 660);
+        ClientSize = new Size(1080, 700);
         StartPosition = FormStartPosition.CenterScreen;
         Icon = Theme.BuildIcon();
         KeyPreview = true;
@@ -87,7 +87,9 @@ internal sealed partial class MainForm : Form
     private static Panel Page() => new()
     {
         BackColor = Theme.Background,
-        Padding = new Padding(24, 22, 24, 22)
+        Padding = new Padding(24, 22, 24, 22),
+        AutoScroll = true,
+        Dock = DockStyle.Fill
     };
 
     private static Panel PageTitle(string text)
