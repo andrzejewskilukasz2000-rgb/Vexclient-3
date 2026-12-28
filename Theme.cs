@@ -1,6 +1,5 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
-using System.Drawing.Text;
 
 namespace VexClient;
 
@@ -24,8 +23,9 @@ internal static class Theme
         form.BackColor = Background;
         form.ForeColor = Text;
         form.Font = Body;
-        form.FormBorderStyle = FormBorderStyle.FixedSingle;
-        form.MaximizeBox = false;
+        form.FormBorderStyle = FormBorderStyle.Sizable;
+        form.MaximizeBox = true;
+        form.MinimumSize = new Size(900, 620);
     }
 
     public static Label Label(string text, Font? font = null, Color? color = null, int width = 0)
@@ -66,6 +66,27 @@ internal static class Theme
         return button;
     }
 
+    public static Panel CardPanel(int height)
+    {
+        var panel = new Panel { BackColor = Panel, Height = height, Dock = DockStyle.Top };
+        panel.Paint += (_, e) => RoundedBorder(e.Graphics, panel.ClientRectangle, 10);
+        return panel;
+    }
+
+    public static void RoundedBorder(Graphics graphics, Rectangle bounds, int radius)
+    {
+        graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        using var path = new GraphicsPath();
+        var box = new Rectangle(bounds.X, bounds.Y, bounds.Width - 1, bounds.Height - 1);
+        path.AddArc(box.X, box.Y, radius, radius, 180, 90);
+        path.AddArc(box.Right - radius, box.Y, radius, radius, 270, 90);
+        path.AddArc(box.Right - radius, box.Bottom - radius, radius, radius, 0, 90);
+        path.AddArc(box.X, box.Bottom - radius, radius, radius, 90, 90);
+        path.CloseFigure();
+        using var pen = new Pen(Color.FromArgb(38, 42, 52));
+        graphics.DrawPath(pen, path);
+    }
+
     /// <summary>Rysuje ikonę okna dokładnie taką samą jak ta wstawiana do pliku .exe.</summary>
     public static Icon BuildIcon()
     {
@@ -90,27 +111,9 @@ internal static class Theme
             });
         }
         var handle = bitmap.GetHicon();
+        if (handle == IntPtr.Zero)
+            return SystemIcons.Application;
         using var temporary = Icon.FromHandle(handle);
         return (Icon)temporary.Clone();
-    }
-    public static Panel CardPanel(int height)
-    {
-        var panel = new Panel { BackColor = Panel, Height = height, Dock = DockStyle.Top };
-        panel.Paint += (_, e) => RoundedBorder(e.Graphics, panel.ClientRectangle, 10);
-        return panel;
-    }
-
-    private static void RoundedBorder(Graphics graphics, Rectangle bounds, int radius)
-    {
-        graphics.SmoothingMode = SmoothingMode.AntiAlias;
-        using var path = new GraphicsPath();
-        var box = new Rectangle(bounds.X, bounds.Y, bounds.Width - 1, bounds.Height - 1);
-        path.AddArc(box.X, box.Y, radius, radius, 180, 90);
-        path.AddArc(box.Right - radius, box.Y, radius, radius, 270, 90);
-        path.AddArc(box.Right - radius, box.Bottom - radius, radius, radius, 0, 90);
-        path.AddArc(box.X, box.Bottom - radius, radius, radius, 90, 90);
-        path.CloseFigure();
-        using var pen = new Pen(Color.FromArgb(38, 42, 52));
-        graphics.DrawPath(pen, path);
     }
 }
