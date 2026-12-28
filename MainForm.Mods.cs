@@ -1,231 +1,267 @@
 namespace VexClient;
 
-/// <summary>Zakładka „Graj": konto Microsoft, wybór wersji i przycisk startu.</summary>
+/// <summary>Zakładka „Mody": wyszukiwanie w Modrinth, pobieranie i zarządzanie plikami.</summary>
 internal sealed partial class MainForm
 {
-    private Label _accountLabel = null!;
-    private Button _accountButton = null!;
-    private ComboBox _versionBox = null!;
-    private Button _loaderButton = null!;
-    private Button _playButton = null!;
-    private Label _statusLabel = null!;
-    private ProgressBar _progressBar = null!;
-    private Panel _bottomBar = null!;
+    private const string Placeholder = "Szukaj modów na Modrinth…";
+    private TextBox _searchBox = null!;
+    private Panel _results = null!;
+    private Panel _installedPanel = null!;
+    private Button _moreButton = null!;
+    private Button _downloadButton = null!;
+    private Label _modStatus = null!;
+    private Panel _modsSearchCard = null!;
+    private Panel _modsHeaderCard = null!;
+    private readonly Dictionary<string, string> _selectedMods = new();
+    private int _searchOffset;
+    private string _lastQuery = "";
+    private int _modSearchId;
 
-    private Panel BuildPlayPage()
+    private Panel BuildModsPage()
     {
         var page = Page();
-        page.Controls.Add(PageTitle("Graj"));
+        page.Controls.Add(PageTitle("Mody (Modrinth)"));
 
-        _bottomBar = new Panel
+        var browse = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Background };
+        page.Controls.Add(browse);
+        browse.BringToFront();
+
+        _modsSearchCard = Theme.CardPanel(92);
+        _modsSearchCard.Location = new Point(0, 0);
+        _modsSearchCard.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+
+        _searchBox = new TextBox
         {
-            Dock = DockStyle.Bottom,
-            Height = 96,
+            Text = Placeholder,
+            ForeColor = Theme.Muted,
+            BackColor = Theme.Card,
+            BorderStyle = BorderStyle.FixedSingle,
+            Location = new Point(20, 22),
+            Width = 420,
+            Height = 30,
+            Font = Theme.Body
+        };
+        _searchBox.GotFocus += (_, _) => ClearPlaceholder();
+        _searchBox.LostFocus += (_, _) => SetPlaceholder();
+        _searchBox.KeyDown += (_, e) =>
+        {
+            if (e.KeyCode != Keys.Enter)
+                return;
+            e.SuppressKeyPress = true;
+            _ = SearchAsync(false);
+        };
+        _modsSearchCard.Controls.Add(_searchBox);
+
+        var searchButton = Theme.Button("Szukaj", () => _ = SearchAsync(false));
+        searchButton.Size = new Size(100, 30);
+        searchButton.Location = new Point(452, 22);
+        _modsSearchCard.Controls.Add(searchButton);
+
+        _moreButton = Theme.Button("Wczytaj więcej", () => _ = SearchAsync(true), false);
+        _moreButton.Size = new Size(150, 30);
+        _moreButton.Location = new Point(20, 58);
+        _moreButton.Enabled = false;
+        _modsSearchCard.Controls.Add(_moreButton);
+
+        _downloadButton = Theme.Button("", () => _ = DownloadSelectedAsync(), true);
+        _downloadButton.Size = new Size(230, 30);
+        _downloadButton.Location = new Point(560, 58);
+        _downloadButton.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        _modsSearchCard.Resize += (_, _) =>
+            _downloadButton.Left = _modsSearchCard.Width - _downloadButton.Width - 20;
+        _modsSearchCard.Controls.Add(_downloadButton);
+
+        _modStatus = Theme.Label("Wpisz nazwę i naciśnij Szukaj.", Theme.Small, Theme.Muted, 360);
+        _modStatus.Location = new Point(180, 64);
+        _modsSearchCard.Controls.Add(_modStatus);
+        browse.Controls.Add(_modsSearchCard);
+
+        _installedPanel = new Panel
+        {
+            Location = new Point(0, 106),
+            AutoScroll = true,
+            Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
             BackColor = Theme.Background
         };
-        _progressBar = new ProgressBar
+        browse.Controls.Add(_installedPanel);
+
+        _modsHeaderCard = Theme.CardPanel(58);
+        _modsHeaderCard.Location = new Point(0, 0);
+        _modsHeaderCard.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+        var refresh = Theme.Button("Odśwież", async () => await RefreshModsAsync(), false);
+        refresh.Size = new Size(110, 30);
+        refresh.Location = new Point(20, 14);
+        _modsHeaderCard.Controls.Add(refresh);
+        var folder = Theme.Button("Folder mods", () => OpenFolder(_config.ModsDir()), false);
+        folder.Size = new Size(130, 30);
+        folder.Location = new Point(142, 14);
+        _modsHeaderCard.Controls.Add(folder);
+        _installedPanel.Controls.Add(_modsHeaderCard);
+
+        _results = _installedPanel;
+
+        browse.Resize += (_, _) =>
         {
-            Dock = DockStyle.Bottom,
-            Height = 6,
-            Style = ProgressBarStyle.Continuous
+            var width = Math.Max(420, browse.ClientSize.Width - 10);
+            _modsSearchCard.Width = width;
+            _installedPanel.Width = width;
+            _modsHeaderCard.Width = width;
         };
-        _statusLabel = Theme.Label("Gotowy", Theme.Small, Theme.Muted);
-        _statusLabel.Dock = DockStyle.Fill;
-        _statusLabel.Padding = new Padding(0, 6, 0, 0);
-        _playButton = Theme.Button("GRAJ", () => _ = PlayAsync(), true);
-        _playButton.Font = Theme.Play;
-        _playButton.Height = 56;
-        _playButton.Dock = DockStyle.Top;
-        _bottomBar.Controls.Add(_playButton);
-        _bottomBar.Controls.Add(_statusLabel);
-        _bottomBar.Controls.Add(_progressBar);
-        page.Controls.Add(_bottomBar);
-
-        var content = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Background };
-        page.Controls.Add(content);
-        content.BringToFront();
-
-        var account = Theme.CardPanel(80);
-        account.Location = new Point(0, 0);
-        account.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-        _accountLabel = Theme.Label(
-            _services.Account.SignedIn ? _services.Account.Name : "Nie zalogowano",
-            new Font("Segoe UI", 12F, FontStyle.Bold));
-        _accountLabel.Location = new Point(20, 26);
-        account.Controls.Add(_accountLabel);
-        _accountButton = Theme.Button("", ToggleAccount, false);
-        _accountButton.Size = new Size(200, 36);
-        _accountButton.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-        _accountButton.Location = new Point(account.Width - 220, 22);
-        account.Resize += (_, _) => _accountButton.Left = account.Width - _accountButton.Width - 20;
-        account.Controls.Add(_accountButton);
-        content.Controls.Add(account);
-        RefreshAccount();
-
-        var versions = Theme.CardPanel(96);
-        versions.Location = new Point(0, 92);
-        versions.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-        var caption = Theme.Label("Wersja Minecrafta", Theme.Small, Theme.Muted);
-        caption.Location = new Point(20, 16);
-        versions.Controls.Add(caption);
-        _versionBox = new ComboBox
-        {
-            DropDownStyle = ComboBoxStyle.DropDownList,
-            FlatStyle = FlatStyle.Flat,
-            BackColor = Theme.Card,
-            ForeColor = Theme.Text,
-            Location = new Point(20, 42),
-            Width = 220,
-            Height = 30
-        };
-        _versionBox.Items.Add(_config.Version);
-        _versionBox.SelectedIndex = 0;
-        _versionBox.SelectedIndexChanged += async (_, _) =>
-        {
-            if (_versionBox.SelectedItem is not string chosen || chosen == _config.Version)
-                return;
-            _config.Version = chosen;
-            _config.Save();
-            _selectedMods.Clear();
-            UpdateSelection();
-            await RefreshModsAsync();
-            await SearchAsync(false);
-        };
-        versions.Controls.Add(_versionBox);
-        _loaderButton = Theme.Button("Fabric", ToggleLoader, false);
-        _loaderButton.Size = new Size(110, 30);
-        _loaderButton.Location = new Point(252, 42);
-        UpdateLoaderButton();
-        versions.Controls.Add(_loaderButton);
-        var openFolder = Theme.Button("Folder gry", () => OpenFolder(_config.InstanceDir()), false);
-        openFolder.Size = new Size(120, 30);
-        openFolder.Location = new Point(374, 42);
-        versions.Controls.Add(openFolder);
-        content.Controls.Add(versions);
-
-        var setWidths = new Action(() =>
-        {
-            var width = Math.Max(420, content.ClientSize.Width - 10);
-            account.Width = width;
-            versions.Width = width;
-        });
-        content.Resize += (_, _) => setWidths();
-        setWidths();
+        UpdateSelection();
         return page;
     }
 
-    private void UpdateLoaderButton()
+    private void ClearPlaceholder()
     {
-        _loaderButton.Text = _config.Loader == "fabric" ? "Fabric" : "Vanilla";
-    }
-
-    private async void ToggleLoader()
-    {
-        if (_busy)
+        if (_searchBox.Text != Placeholder)
             return;
-        _config.Loader = _config.Loader == "fabric" ? "vanilla" : "fabric";
-        _config.Save();
-        UpdateLoaderButton();
-        await LoadVersionsAsync();
+        _searchBox.Text = "";
+        _searchBox.ForeColor = Theme.Text;
     }
 
-    private async Task LoadVersionsAsync()
+    private void SetPlaceholder()
     {
+        if (_searchBox.Text.Length > 0)
+            return;
+        _searchBox.Text = Placeholder;
+        _searchBox.ForeColor = Theme.Muted;
+    }
+
+    private string CurrentQuery() => _searchBox.Text == Placeholder ? "" : _searchBox.Text.Trim();
+
+    private async Task SearchAsync(bool more)
+    {
+        if (!more)
+        {
+            _lastQuery = CurrentQuery();
+            _searchOffset = 0;
+        }
+        var id = ++_modSearchId;
+        _modStatus.Text = "Wyszukiwanie…";
+        _moreButton.Enabled = false;
         try
         {
-            var versions = await Game.ListVersionsAsync(_config.Loader);
-            BeginInvoke(() =>
+            var result = await Modrinth.SearchAsync(_lastQuery, _config.Version, _searchOffset);
+            if (id != _modSearchId)
+                return;
+            if (!more)
+                ClearResults();
+            var top = NextResultTop();
+            foreach (var hit in result.Hits)
             {
-                _versionBox.Items.Clear();
-                foreach (var version in versions)
-                    _versionBox.Items.Add(version);
-                if (!versions.Contains(_config.Version) && versions.Count > 0)
-                {
-                    _config.Version = versions[0];
-                    _config.Save();
-                }
-                _versionBox.SelectedItem = _config.Version;
-            });
+                var row = ResultRow(hit);
+                row.Location = new Point(4, top);
+                top += row.Height + 6;
+                _results.Controls.Add(row);
+            }
+            _searchOffset += result.Hits.Count;
+            _moreButton.Enabled = result.Hits.Count > 0 && _searchOffset < result.Total;
+            _modStatus.Text = $"Znaleziono: {result.Total} • Fabric {_config.Version}";
         }
         catch (Exception error)
         {
-            SetStatus("Nie pobrano listy wersji: " + error.Message);
-        }
-    }
-
-    private void RefreshAccount()
-    {
-        var signed = _services.Account.SignedIn;
-        _accountLabel.Text = signed ? _services.Account.Name : "Nie zalogowano";
-        _accountButton.Text = signed ? "Wyloguj" : "Zaloguj przez Microsoft";
-    }
-
-    private async void ToggleAccount()
-    {
-        if (_loginRunning)
-            return;
-        if (_services.Account.SignedIn)
-        {
-            _services.Account.Logout();
-            RefreshAccount();
-            return;
-        }
-        _loginRunning = true;
-        _accountLabel.Text = "Dokończ logowanie w przeglądarce…";
-        _accountButton.Text = "Anuluj";
-        try
-        {
-            var name = await _services.Account.LoginAsync(_config.ClientId);
-            SetStatus("Zalogowano jako " + name);
-        }
-        catch (Exception error)
-        {
+            _modStatus.Text = "Błąd połączenia z Modrinth";
             ShowError(error);
         }
-        finally
+    }
+
+    private int NextResultTop()
+    {
+        var top = _installedPanel.Controls.Count > 0
+            ? _installedPanel.Controls[^1].Bottom + 6
+            : 6;
+        return Math.Max(top, _modsHeaderCard.Bottom + 6);
+    }
+
+    private void ClearResults()
+    {
+        for (var i = _installedPanel.Controls.Count - 1; i >= 0; i--)
         {
-            _loginRunning = false;
-            RefreshAccount();
+            var control = _installedPanel.Controls[i];
+            if (control != _modsHeaderCard)
+                _installedPanel.Controls.RemoveAt(i);
         }
     }
 
-    private async Task PlayAsync()
+    private Control ResultRow(ModHit hit)
     {
+        var row = new Panel
+        {
+            Height = 82,
+            Width = Math.Max(400, _installedPanel.ClientSize.Width - 24),
+            BackColor = Theme.Card,
+            Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
+        };
+        var toggle = new CheckBox
+        {
+            Location = new Point(10, 30),
+            Size = new Size(20, 20),
+            Checked = _selectedMods.ContainsKey(hit.ProjectId),
+            FlatStyle = FlatStyle.Flat,
+            BackColor = Theme.Card
+        };
+        toggle.CheckedChanged += (_, _) =>
+        {
+            if (toggle.Checked)
+                _selectedMods[hit.ProjectId] = hit.Title;
+            else
+                _selectedMods.Remove(hit.ProjectId);
+            UpdateSelection();
+        };
+        row.Controls.Add(toggle);
+
+        var title = Theme.Label(hit.Title, Theme.Heading, Theme.Text, row.Width - 60);
+        title.Location = new Point(40, 12);
+        row.Controls.Add(title);
+        var meta = Theme.Label($"{hit.Author} • {hit.Downloads:N0} pobrań".Replace(",", " "),
+            Theme.Small, Theme.Muted, row.Width - 60);
+        meta.Location = new Point(40, 36);
+        row.Controls.Add(meta);
+        var description = Theme.Label(
+            hit.Description.Length > 130 ? hit.Description[..130] : hit.Description,
+            Theme.Small, Theme.Muted, row.Width - 60);
+        description.Location = new Point(40, 56);
+        row.Controls.Add(description);
+        row.Resize += (_, _) =>
+        {
+            foreach (Control control in row.Controls)
+                if (control is Label text)
+                    text.Width = row.Width - 60;
+        };
+        return row;
+    }
+
+    private void UpdateSelection()
+    {
+        var count = _selectedMods.Count;
+        _downloadButton.Text = $"Pobierz zaznaczone ({count})";
+        _downloadButton.Enabled = count > 0 && !_modsRunning;
+    }
+
+    private async Task DownloadSelectedAsync()
+    {
+        if (_modsRunning || _selectedMods.Count == 0)
+            return;
         if (_busy)
-            return;
-        if (_modsRunning)
         {
-            ShowError(new LauncherException("Poczekaj na zakończenie pobierania modów."));
+            ShowError(new LauncherException("Zamknij grę przed instalacją modów."));
             return;
         }
-        if (!_services.Account.SignedIn)
-        {
-            ShowError(new LauncherException("Najpierw zaloguj się kontem Microsoft."));
-            return;
-        }
-        _busy = true;
-        _playButton.Enabled = false;
-        _playButton.Text = "PRZYGOTOWYWANIE…";
+        _modsRunning = true;
+        UpdateSelection();
         try
         {
-            var config = _config;
-            var instance = _config.InstanceDir();
-            _progressBar.Style = ProgressBarStyle.Marquee;
-            var session = await _services.Account.SessionAsync(config.ClientId);
-            var process = await Task.Run(() => Game.Launch(config, instance, session,
-                (value, total, text) => BeginInvoke(() => UpdateProgress(value, total, text)),
-                CancellationToken.None));
-            config.GraphicsPending = "";
-            config.Save();
-            _progressBar.Style = ProgressBarStyle.Continuous;
-            _playButton.Text = "GRA URUCHOMIONA";
-            if (config.MinimizeOnPlay)
-                WindowState = FormWindowState.Minimized;
-            var code = await ProcessLauncher.RunAsync(process, SetStatus, CancellationToken.None);
-            WindowState = FormWindowState.Normal;
-            Activate();
-            if (code != 0)
-                ShowError(new LauncherException($"Gra zakończyła się kodem {code}.\nLog: {Game.LogFile}"));
+            var projects = new Dictionary<string, string>(_selectedMods);
+            var result = await Modrinth.InstallAsync(projects, _config.Version, _config.ModsDir(),
+                text => BeginInvoke(() => _modStatus.Text = text), CancellationToken.None);
+            _selectedMods.Clear();
+            _modStatus.Text = $"Gotowe: {result.Done.Count}, błędy: {result.Errors.Count}";
+            await RefreshModsAsync();
+            if (result.Errors.Count > 0)
+                ShowError(new LauncherException("Nie pobrano:\n" + string.Join('\n', result.Errors)));
+            else
+                MessageBox.Show(this, "Zainstalowano:\n" + string.Join('\n', result.Done), "Vex Client",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception error)
         {
@@ -233,21 +269,113 @@ internal sealed partial class MainForm
         }
         finally
         {
-            _busy = false;
-            _progressBar.Style = ProgressBarStyle.Continuous;
-            _progressBar.Value = 0;
-            _playButton.Enabled = true;
-            _playButton.Text = "GRAJ";
+            _modsRunning = false;
+            UpdateSelection();
+            await SearchAsync(false);
         }
     }
 
-    private void UpdateProgress(int value, int total, string text)
+    /// <summary>Odświeża listę plików w folderze mods.</summary>
+    public async Task RefreshModsAsync()
     {
-        SetStatus(text);
-        if (total <= 0)
+        await Task.CompletedTask;
+        if (_installedPanel is null)
             return;
-        _progressBar.Style = ProgressBarStyle.Continuous;
-        _progressBar.Maximum = total;
-        _progressBar.Value = Math.Min(value, total);
+        ClearResults();
+        List<InstalledMod> mods;
+        try
+        {
+            mods = Modrinth.Installed(_config.ModsDir());
+        }
+        catch (Exception error)
+        {
+            ShowError(error);
+            return;
+        }
+        var top = _modsHeaderCard.Bottom + 6;
+        _modsHeaderCard.Visible = _modsHeaderCard.Visible;
+        if (mods.Count == 0)
+        {
+            var empty = Theme.Label("Brak modów dla tej wersji.", Theme.Body, Theme.Muted);
+            empty.Location = new Point(10, top);
+            _installedPanel.Controls.Add(empty);
+            return;
+        }
+        foreach (var mod in mods)
+        {
+            var row = new Panel
+            {
+                Location = new Point(6, top),
+                Height = 46,
+                Width = Math.Max(400, _installedPanel.ClientSize.Width - 30),
+                BackColor = Theme.Card,
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
+            };
+            top += 52;
+            var name = Theme.Label(Path.GetFileName(mod.Path), Theme.Body, Theme.Text, row.Width - 260);
+            name.Location = new Point(14, 14);
+            row.Controls.Add(name);
+            var current = mod;
+            var toggle = new CheckBox
+            {
+                Text = "Włączony",
+                Checked = mod.Enabled,
+                Location = new Point(row.Width - 220, 13),
+                Size = new Size(110, 20),
+                ForeColor = Theme.Text,
+                FlatStyle = FlatStyle.Flat,
+                BackColor = Theme.Card,
+                Anchor = AnchorStyles.Top | AnchorStyles.Right
+            };
+            toggle.CheckedChanged += (_, _) =>
+            {
+                if (toggle.Checked == current.Enabled)
+                    return;
+                if (_busy || _modsRunning)
+                {
+                    toggle.Checked = current.Enabled;
+                    ShowError(new LauncherException(
+                        "Najpierw zamknij grę lub poczekaj na koniec pobierania."));
+                    return;
+                }
+                try
+                {
+                    current = Modrinth.SetEnabled(current, toggle.Checked);
+                    name.Text = Path.GetFileName(current.Path);
+                }
+                catch (Exception error)
+                {
+                    toggle.Checked = current.Enabled;
+                    ShowError(error);
+                }
+            };
+            row.Controls.Add(toggle);
+            var remove = Theme.Button("Usuń", () =>
+            {
+                if (_busy || _modsRunning)
+                {
+                    ShowError(new LauncherException(
+                        "Najpierw zamknij grę lub poczekaj na koniec pobierania."));
+                    return;
+                }
+                if (MessageBox.Show(this, "Usunąć " + Path.GetFileName(current.Path) + "?",
+                        "Vex Client", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                    return;
+                try
+                {
+                    Modrinth.Remove(current);
+                }
+                catch (Exception error)
+                {
+                    ShowError(error);
+                }
+                _ = RefreshModsAsync();
+            }, false);
+            remove.Size = new Size(70, 28);
+            remove.Location = new Point(row.Width - 90, 9);
+            remove.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            row.Controls.Add(remove);
+            _installedPanel.Controls.Add(row);
+        }
     }
 }
